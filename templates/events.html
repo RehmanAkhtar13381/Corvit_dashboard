@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block title %}Events — CORVIT Institute{% endblock %}
+{% block page_title %}📅 Events & Activities{% endblock %}
+
+{% block content %}
+
+<div class="card" style="margin-bottom:22px;">
+    <div class="card-header">
+        <h2><i class="fas fa-calendar-alt" style="color:#7b1fa2;margin-right:8px;"></i>All Events</h2>
+        <span id="count-label"></span>
+    </div>
+    <div class="card-body" id="eventsGrid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(280px,1fr)); gap:18px;">
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header"><h2>Certifications Offered</h2></div>
+    <div class="card-body table-wrap">
+        <table>
+            <thead><tr><th>#</th><th>Certification</th><th>Instructor</th><th>Hours</th><th>Fee</th><th>Enrolled</th><th>Completed</th></tr></thead>
+            <tbody id="certBody"></tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadEvents() {
+    const events = await fetch('/api/events_list').then(r=>r.json());
+    const grid = document.getElementById('eventsGrid');
+    document.getElementById('count-label').textContent = `${events.length} events`;
+
+    const icons = {
+        'Tech': 'fa-laptop-code', 'Python': 'fa-python', 'Cyber': 'fa-shield-alt',
+        'Graphic': 'fa-paint-brush', 'AI': 'fa-brain', 'Career': 'fa-briefcase',
+        'Hack': 'fa-code', 'Parents': 'fa-users', 'Fresh': 'fa-star', 'Conv': 'fa-graduation-cap'
+    };
+    const colors = ['#e8eaf6','#fce4ec','#e8f5e9','#fff3e0','#f3e5f5','#e0f7fa','#fff9c4','#fbe9e7','#e3f2fd','#f1f8e9'];
+    const textColors = ['#3949ab','#e53935','#2e7d32','#e65100','#7b1fa2','#00838f','#f9a825','#bf360c','#1565c0','#558b2f'];
+
+    events.forEach((e, i) => {
+        const past = new Date(e.event_date) < new Date();
+        const iconKey = Object.keys(icons).find(k => e.event_name.includes(k)) || 'Tech';
+        grid.innerHTML += `
+            <div style="background:${colors[i%colors.length]}; border-radius:12px; padding:20px; position:relative;">
+                <div style="font-size:2rem; color:${textColors[i%textColors.length]}; margin-bottom:10px;">
+                    <i class="fas ${icons[iconKey]||'fa-calendar'}"></i>
+                </div>
+                <h3 style="font-size:0.95rem; color:#222; margin-bottom:6px;">${e.event_name}</h3>
+                <p style="font-size:0.78rem; color:#666; margin-bottom:8px;">${e.description}</p>
+                <div style="font-size:0.75rem; color:#888;">
+                    <i class="fas fa-map-marker-alt"></i> ${e.venue}<br>
+                    <i class="fas fa-calendar"></i> ${e.event_date}
+                </div>
+                <span class="badge ${past ? 'badge-info' : 'badge-success'}" style="position:absolute; top:14px; right:14px;">
+                    ${past ? 'Completed' : 'Upcoming'}
+                </span>
+            </div>`;
+    });
+}
+
+async function loadCerts() {
+    const certs = await fetch('/api/certifications_summary').then(r=>r.json());
+    const tbody = document.getElementById('certBody');
+    certs.forEach((c, i) => {
+        tbody.innerHTML += `<tr>
+            <td>${i+1}</td>
+            <td><strong>${c.cert_name}</strong></td>
+            <td>${c.instructor}</td>
+            <td>${c.duration_hrs} hrs</td>
+            <td>₨${(c.fee||0).toLocaleString()}</td>
+            <td><span class="badge badge-info">${c.enrolled}</span></td>
+            <td><span class="badge badge-success">${c.completed}</span></td>
+        </tr>`;
+    });
+}
+
+loadEvents();
+loadCerts();
+</script>
+{% endblock %}

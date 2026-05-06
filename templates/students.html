@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+{% block title %}Students — CORVIT Institute{% endblock %}
+{% block page_title %}👩‍🎓 Students Management{% endblock %}
+
+{% block content %}
+<div class="filter-bar">
+    <input type="text" id="searchInput" placeholder="🔍 Search by name, reg no, department...">
+    <select id="statusFilter">
+        <option value="">All Status</option>
+        <option value="Active">Active</option>
+        <option value="Graduated">Graduated</option>
+    </select>
+    <select id="genderFilter">
+        <option value="">All Gender</option>
+        <option value="Male">Male</option>
+        <option value="Female">Female</option>
+    </select>
+</div>
+
+<!-- Summary cards -->
+<div class="stats-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom:22px;">
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#e8eaf6;"><i class="fas fa-users" style="color:#3949ab;"></i></div>
+        <div><h3 id="total-s">—</h3><p>Total Students</p></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#e8f5e9;"><i class="fas fa-user-check" style="color:#2e7d32;"></i></div>
+        <div><h3 id="active-s">—</h3><p>Active</p></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#fce4ec;"><i class="fas fa-mars" style="color:#e53935;"></i></div>
+        <div><h3 id="male-s">—</h3><p>Male</p></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#f3e5f5;"><i class="fas fa-venus" style="color:#7b1fa2;"></i></div>
+        <div><h3 id="female-s">—</h3><p>Female</p></div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2><i class="fas fa-table" style="color:#3949ab;margin-right:8px;"></i>Student Records</h2>
+        <span id="count-label"></span>
+    </div>
+    <div class="card-body table-wrap">
+        <table id="studentTable">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Reg No</th>
+                    <th>Name</th>
+                    <th>Program</th>
+                    <th>Department</th>
+                    <th>Gender</th>
+                    <th>Phone</th>
+                    <th>Admission</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="studentBody"></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allStudents = [];
+
+async function loadStudents() {
+    allStudents = await fetch('/api/students_list').then(r=>r.json());
+    renderTable(allStudents);
+    updateSummary(allStudents);
+}
+
+function updateSummary(data) {
+    document.getElementById('total-s').textContent = data.length;
+    document.getElementById('active-s').textContent = data.filter(s=>s.status==='Active').length;
+    document.getElementById('male-s').textContent = data.filter(s=>s.gender==='Male').length;
+    document.getElementById('female-s').textContent = data.filter(s=>s.gender==='Female').length;
+}
+
+function renderTable(data) {
+    const tbody = document.getElementById('studentBody');
+    tbody.innerHTML = '';
+    document.getElementById('count-label').textContent = `${data.length} records`;
+    data.forEach((s, i) => {
+        const badge = s.status === 'Active'
+            ? `<span class="badge badge-success">${s.status}</span>`
+            : `<span class="badge badge-info">${s.status}</span>`;
+        tbody.innerHTML += `<tr>
+            <td>${i+1}</td>
+            <td><strong>${s.reg_no}</strong></td>
+            <td>${s.full_name}</td>
+            <td>${s.program_name}</td>
+            <td>${s.dept_name}</td>
+            <td>${s.gender}</td>
+            <td>${s.phone}</td>
+            <td>${s.admission_date}</td>
+            <td>${badge}</td>
+        </tr>`;
+    });
+}
+
+function filter() {
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    const st = document.getElementById('statusFilter').value;
+    const gn = document.getElementById('genderFilter').value;
+    const filtered = allStudents.filter(s =>
+        (s.full_name.toLowerCase().includes(q) ||
+         s.reg_no.toLowerCase().includes(q) ||
+         s.dept_name.toLowerCase().includes(q) ||
+         s.program_name.toLowerCase().includes(q)) &&
+        (!st || s.status === st) &&
+        (!gn || s.gender === gn)
+    );
+    renderTable(filtered);
+}
+
+document.getElementById('searchInput').addEventListener('input', filter);
+document.getElementById('statusFilter').addEventListener('change', filter);
+document.getElementById('genderFilter').addEventListener('change', filter);
+
+loadStudents();
+</script>
+{% endblock %}

@@ -1,0 +1,150 @@
+{% extends 'base.html' %}
+{% block title %}Placements — CORVIT Institute{% endblock %}
+{% block page_title %}💼 Placements & Careers{% endblock %}
+
+{% block content %}
+
+<div class="stats-grid" style="grid-template-columns: repeat(4,1fr); margin-bottom:22px;">
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#e8f5e9;"><i class="fas fa-user-tie" style="color:#2e7d32;"></i></div>
+        <div><h3 id="p-total">—</h3><p>Total Placed</p></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#e3f2fd;"><i class="fas fa-building" style="color:#1565c0;"></i></div>
+        <div><h3 id="p-companies">—</h3><p>Companies</p></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#fff8e1;"><i class="fas fa-rupee-sign" style="color:#f9a825;"></i></div>
+        <div><h3 id="p-avg">—</h3><p>Avg Salary</p></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#fce4ec;"><i class="fas fa-arrow-up" style="color:#e53935;"></i></div>
+        <div><h3 id="p-top">—</h3><p>Top Salary</p></div>
+    </div>
+</div>
+
+<div class="grid-2" style="margin-bottom:22px;">
+    <div class="card">
+        <div class="card-header"><h2>Salary Distribution</h2></div>
+        <div class="card-body"><div class="chart-box"><canvas id="salaryChart"></canvas></div></div>
+    </div>
+    <div class="card">
+        <div class="card-header"><h2>Placement by City</h2></div>
+        <div class="card-body"><div class="chart-box"><canvas id="cityChart"></canvas></div></div>
+    </div>
+</div>
+
+<div class="filter-bar">
+    <input type="text" id="searchInput" placeholder="🔍 Search student, company, city...">
+    <select id="typeFilter">
+        <option value="">All Types</option>
+        <option value="Job">Job</option>
+        <option value="Internship">Internship</option>
+        <option value="Freelance">Freelance</option>
+    </select>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2><i class="fas fa-briefcase" style="color:#e65100;margin-right:8px;"></i>Placement Records</h2>
+        <span id="count-label"></span>
+    </div>
+    <div class="card-body table-wrap">
+        <table>
+            <thead>
+                <tr><th>#</th><th>Student</th><th>Reg No</th><th>Company</th><th>Role</th><th>Salary (PKR)</th><th>City</th><th>Date</th><th>Type</th></tr>
+            </thead>
+            <tbody id="placeBody"></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allPlacements = [];
+
+async function loadPlacements() {
+    allPlacements = await fetch('/api/placements_list').then(r=>r.json());
+    renderTable(allPlacements);
+    updateSummary(allPlacements);
+    loadCharts(allPlacements);
+}
+
+function updateSummary(data) {
+    const salaries = data.map(p=>p.salary_pkr||0);
+    document.getElementById('p-total').textContent = data.length;
+    document.getElementById('p-companies').textContent = new Set(data.map(p=>p.company_name)).size;
+    document.getElementById('p-avg').textContent = '₨' + (salaries.reduce((a,b)=>a+b,0)/salaries.length/1000).toFixed(0) + 'K';
+    document.getElementById('p-top').textContent = '₨' + (Math.max(...salaries)/1000).toFixed(0) + 'K';
+}
+
+function loadCharts(data) {
+    // Salary chart
+    const sorted = [...data].sort((a,b)=>a.salary_pkr-b.salary_pkr);
+    new Chart(document.getElementById('salaryChart'), {
+        type: 'bar',
+        data: {
+            labels: sorted.map(p=>p.company_name),
+            datasets: [{ label: 'Salary PKR', data: sorted.map(p=>p.salary_pkr),
+                backgroundColor: sorted.map(p => p.salary_pkr > 70000 ? '#2e7d32' : p.salary_pkr > 55000 ? '#1565c0' : '#f9a825'),
+                borderRadius: 5 }]
+        },
+        options: { responsive:true, maintainAspectRatio:false, indexAxis:'y',
+            plugins:{legend:{display:false}} }
+    });
+
+    // City chart
+    const cities = {};
+    data.forEach(p => { cities[p.city] = (cities[p.city]||0)+1; });
+    new Chart(document.getElementById('cityChart'), {
+        type: 'doughnut',
+        data: {
+            labels: Object.keys(cities),
+            datasets: [{ data: Object.values(cities),
+                backgroundColor: ['#3949ab','#e53935','#00897b','#f9a825','#7b1fa2'],
+                borderWidth:2 }]
+        },
+        options: { responsive:true, maintainAspectRatio:false, cutout:'60%',
+            plugins:{legend:{position:'bottom'}} }
+    });
+}
+
+function renderTable(data) {
+    const tbody = document.getElementById('placeBody');
+    tbody.innerHTML = '';
+    document.getElementById('count-label').textContent = `${data.length} placements`;
+    data.forEach((p, i) => {
+        const badge = p.placement_type==='Job' ? 'badge-success'
+                    : p.placement_type==='Internship' ? 'badge-warning' : 'badge-info';
+        tbody.innerHTML += `<tr>
+            <td>${i+1}</td>
+            <td><strong>${p.full_name}</strong></td>
+            <td>${p.reg_no}</td>
+            <td>${p.company_name}</td>
+            <td>${p.job_title}</td>
+            <td><strong>₨${(p.salary_pkr||0).toLocaleString()}</strong></td>
+            <td>${p.city}</td>
+            <td>${p.placement_date}</td>
+            <td><span class="badge ${badge}">${p.placement_type}</span></td>
+        </tr>`;
+    });
+}
+
+function filter() {
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    const tp = document.getElementById('typeFilter').value;
+    const filtered = allPlacements.filter(p =>
+        (p.full_name.toLowerCase().includes(q) ||
+         p.company_name.toLowerCase().includes(q) ||
+         p.city.toLowerCase().includes(q)) &&
+        (!tp || p.placement_type === tp)
+    );
+    renderTable(filtered);
+}
+
+document.getElementById('searchInput').addEventListener('input', filter);
+document.getElementById('typeFilter').addEventListener('change', filter);
+loadPlacements();
+</script>
+{% endblock %}

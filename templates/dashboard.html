@@ -1,0 +1,220 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — CORVIT Institute{% endblock %}
+{% block page_title %}📊 Overview Dashboard{% endblock %}
+
+{% block content %}
+
+<!-- STAT CARDS -->
+<div class="stats-grid" id="statsGrid">
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#e8eaf6;"><i class="fas fa-user-graduate" style="color:#3949ab;"></i></div>
+        <div><h3 id="s-students">—</h3><p>Active Students</p><span class="change pos" id="s-grad"></span></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#fce4ec;"><i class="fas fa-chalkboard-teacher" style="color:#e53935;"></i></div>
+        <div><h3 id="s-staff">—</h3><p>Teaching Staff</p></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#e8f5e9;"><i class="fas fa-rupee-sign" style="color:#2e7d32;"></i></div>
+        <div><h3 id="s-paid">—</h3><p>Fees Collected</p><span class="change neg" id="s-pending"></span></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#fff3e0;"><i class="fas fa-briefcase" style="color:#e65100;"></i></div>
+        <div><h3 id="s-place">—</h3><p>Placements</p></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#e0f7fa;"><i class="fas fa-book-open" style="color:#00838f;"></i></div>
+        <div><h3 id="s-prog">—</h3><p>Programs</p></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#f3e5f5;"><i class="fas fa-calendar-check" style="color:#7b1fa2;"></i></div>
+        <div><h3 id="s-events">—</h3><p>Events</p></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#fff9c4;"><i class="fas fa-certificate" style="color:#f9a825;"></i></div>
+        <div><h3 id="s-certs">—</h3><p>Certifications</p></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#e8f5e9;"><i class="fas fa-user-check" style="color:#388e3c;"></i></div>
+        <div><h3 id="s-att">—</h3><p>Attendance Rate</p></div>
+    </div>
+</div>
+
+<!-- ROW 1: Charts -->
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h2><i class="fas fa-sitemap" style="color:#3949ab;margin-right:8px;"></i>Students by Department</h2>
+        </div>
+        <div class="card-body">
+            <div class="chart-box"><canvas id="deptChart"></canvas></div>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-header">
+            <h2><i class="fas fa-chart-pie" style="color:#e53935;margin-right:8px;"></i>Grade Distribution</h2>
+        </div>
+        <div class="card-body">
+            <div class="chart-box"><canvas id="gradeChart"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<!-- ROW 2 -->
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h2><i class="fas fa-user-clock" style="color:#00838f;margin-right:8px;"></i>Attendance Overview</h2>
+        </div>
+        <div class="card-body">
+            <div class="chart-box"><canvas id="attChart"></canvas></div>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-header">
+            <h2><i class="fas fa-trending-up" style="color:#7b1fa2;margin-right:8px;"></i>Admissions Trend</h2>
+        </div>
+        <div class="card-body">
+            <div class="chart-box"><canvas id="admChart"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<!-- ROW 3: Placements + Fee Methods -->
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h2><i class="fas fa-trophy" style="color:#f9a825;margin-right:8px;"></i>Top Placements</h2>
+            <a href="/placements" style="font-size:0.78rem;color:#3949ab;">View All →</a>
+        </div>
+        <div class="card-body table-wrap">
+            <table id="topPlaceTable">
+                <thead><tr><th>Student</th><th>Company</th><th>Role</th><th>Salary</th><th>City</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-header">
+            <h2><i class="fas fa-credit-card" style="color:#2e7d32;margin-right:8px;"></i>Fee Payment Methods</h2>
+        </div>
+        <div class="card-body">
+            <div class="chart-box"><canvas id="feeChart"></canvas></div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const COLORS = ['#3949ab','#e53935','#00897b','#f9a825','#7b1fa2','#00838f','#e65100','#558b2f'];
+
+async function loadSummary() {
+    const d = await fetch('/api/summary').then(r=>r.json());
+    document.getElementById('s-students').textContent = d.active_students;
+    document.getElementById('s-grad').textContent = `+${d.graduated} graduated`;
+    document.getElementById('s-staff').textContent = d.active_staff;
+    document.getElementById('s-paid').textContent = '₨' + (d.total_paid/1000).toFixed(0) + 'K';
+    document.getElementById('s-pending').textContent = '₨' + (d.fee_pending/1000).toFixed(0) + 'K pending';
+    document.getElementById('s-place').textContent = d.placements;
+    document.getElementById('s-prog').textContent = d.programs;
+    document.getElementById('s-events').textContent = d.events;
+    document.getElementById('s-certs').textContent = d.certifications;
+    document.getElementById('s-att').textContent = d.attendance_rate + '%';
+}
+
+async function loadDeptChart() {
+    const data = await fetch('/api/students_by_dept').then(r=>r.json());
+    new Chart(document.getElementById('deptChart'), {
+        type: 'bar',
+        data: {
+            labels: data.map(d=>d.dept),
+            datasets: [{ label: 'Students', data: data.map(d=>d.count),
+                backgroundColor: COLORS, borderRadius: 6 }]
+        },
+        options: { responsive:true, maintainAspectRatio:false,
+            plugins:{legend:{display:false}},
+            scales:{y:{beginAtZero:true, ticks:{stepSize:1}}} }
+    });
+}
+
+async function loadGradeChart() {
+    const data = await fetch('/api/grade_distribution').then(r=>r.json());
+    new Chart(document.getElementById('gradeChart'), {
+        type: 'doughnut',
+        data: {
+            labels: data.map(d=>d.grade),
+            datasets: [{ data: data.map(d=>d.count), backgroundColor: COLORS, borderWidth:2 }]
+        },
+        options: { responsive:true, maintainAspectRatio:false, cutout:'65%',
+            plugins:{legend:{position:'right'}} }
+    });
+}
+
+async function loadAttChart() {
+    const data = await fetch('/api/attendance_summary').then(r=>r.json());
+    new Chart(document.getElementById('attChart'), {
+        type: 'pie',
+        data: {
+            labels: data.map(d=>d.status),
+            datasets: [{ data: data.map(d=>d.count),
+                backgroundColor: ['#43a047','#ef5350'], borderWidth:2 }]
+        },
+        options: { responsive:true, maintainAspectRatio:false,
+            plugins:{legend:{position:'bottom'}} }
+    });
+}
+
+async function loadAdmChart() {
+    const data = await fetch('/api/admissions_trend').then(r=>r.json());
+    new Chart(document.getElementById('admChart'), {
+        type: 'line',
+        data: {
+            labels: data.map(d=>d.month),
+            datasets: [{ label: 'Admissions', data: data.map(d=>d.count),
+                borderColor:'#7b1fa2', backgroundColor:'rgba(123,31,162,0.08)',
+                fill:true, tension:0.4, pointRadius:4 }]
+        },
+        options: { responsive:true, maintainAspectRatio:false,
+            scales:{y:{beginAtZero:true, ticks:{stepSize:1}}} }
+    });
+}
+
+async function loadFeeChart() {
+    const data = await fetch('/api/fee_summary').then(r=>r.json());
+    new Chart(document.getElementById('feeChart'), {
+        type: 'bar',
+        data: {
+            labels: data.map(d=>d.method),
+            datasets: [{ label: 'Amount (PKR)', data: data.map(d=>d.total),
+                backgroundColor: ['#3949ab','#00897b','#f9a825'],
+                borderRadius: 6 }]
+        },
+        options: { responsive:true, maintainAspectRatio:false,
+            plugins:{legend:{display:false}},
+            scales:{y:{beginAtZero:true}} }
+    });
+}
+
+async function loadTopPlacements() {
+    const data = await fetch('/api/placements_list').then(r=>r.json());
+    const tbody = document.querySelector('#topPlaceTable tbody');
+    data.slice(0,7).forEach(p => {
+        tbody.innerHTML += `<tr>
+            <td>${p.full_name}</td>
+            <td><strong>${p.company_name}</strong></td>
+            <td>${p.job_title}</td>
+            <td><span class="badge badge-success">₨${(p.salary_pkr/1000).toFixed(0)}K</span></td>
+            <td>${p.city}</td>
+        </tr>`;
+    });
+}
+
+// Init all
+Promise.all([
+    loadSummary(), loadDeptChart(), loadGradeChart(),
+    loadAttChart(), loadAdmChart(), loadFeeChart(), loadTopPlacements()
+]);
+</script>
+{% endblock %}

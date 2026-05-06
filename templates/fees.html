@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+{% block title %}Fees — CORVIT Institute{% endblock %}
+{% block page_title %}💰 Fee Management{% endblock %}
+
+{% block content %}
+
+<div class="stats-grid" style="grid-template-columns: repeat(4,1fr); margin-bottom:22px;">
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#e8f5e9;"><i class="fas fa-rupee-sign" style="color:#2e7d32;"></i></div>
+        <div><h3 id="f-due">—</h3><p>Total Due (PKR)</p></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#e3f2fd;"><i class="fas fa-check-circle" style="color:#1565c0;"></i></div>
+        <div><h3 id="f-paid">—</h3><p>Total Collected</p></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#ffebee;"><i class="fas fa-exclamation-triangle" style="color:#c62828;"></i></div>
+        <div><h3 id="f-pending">—</h3><p>Outstanding</p></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="background:#fff3e0;"><i class="fas fa-percent" style="color:#e65100;"></i></div>
+        <div><h3 id="f-rate">—</h3><p>Collection Rate</p></div>
+    </div>
+</div>
+
+<div class="grid-2" style="margin-bottom:22px;">
+    <div class="card">
+        <div class="card-header"><h2>Payment Methods Breakdown</h2></div>
+        <div class="card-body"><div class="chart-box"><canvas id="feeChart"></canvas></div></div>
+    </div>
+    <div class="card">
+        <div class="card-header"><h2>Collection vs Outstanding</h2></div>
+        <div class="card-body"><div class="chart-box"><canvas id="collChart"></canvas></div></div>
+    </div>
+</div>
+
+<div class="filter-bar">
+    <input type="text" id="searchInput" placeholder="🔍 Search student name or reg no...">
+    <select id="statusFilter">
+        <option value="">All Status</option>
+        <option value="Paid">Paid</option>
+        <option value="Partial">Partial</option>
+        <option value="Pending">Pending</option>
+    </select>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2><i class="fas fa-receipt" style="color:#2e7d32;margin-right:8px;"></i>Fee Records</h2>
+        <span id="count-label"></span>
+    </div>
+    <div class="card-body table-wrap">
+        <table>
+            <thead>
+                <tr><th>#</th><th>Student</th><th>Reg No</th><th>Sem</th><th>Due</th><th>Paid</th><th>Due Date</th><th>Paid Date</th><th>Method</th><th>Status</th></tr>
+            </thead>
+            <tbody id="feeBody"></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allFees = [];
+
+async function loadFees() {
+    allFees = await fetch('/api/fees_list').then(r=>r.json());
+    renderTable(allFees);
+
+    // Summary
+    const totalDue = allFees.reduce((a,f)=>a+(f.amount_due||0), 0);
+    const totalPaid = allFees.reduce((a,f)=>a+(f.amount_paid||0), 0);
+    const pending = totalDue - totalPaid;
+    const rate = totalDue ? ((totalPaid/totalDue)*100).toFixed(1) : 0;
+
+    document.getElementById('f-due').textContent = '₨' + totalDue.toLocaleString();
+    document.getElementById('f-paid').textContent = '₨' + totalPaid.toLocaleString();
+    document.getElementById('f-pending').textContent = '₨' + pending.toLocaleString();
+    document.getElementById('f-rate').textContent = rate + '%';
+}
+
+async function loadCharts() {
+    const methods = await fetch('/api/fee_summary').then(r=>r.json());
+    new Chart(document.getElementById('feeChart'), {
+        type: 'doughnut',
+        data: {
+            labels: methods.map(m=>m.method),
+            datasets: [{ data: methods.map(m=>m.total),
+                backgroundColor: ['#3949ab','#00897b','#f9a825'],
+                borderWidth: 2 }]
+        },
+        options: { responsive:true, maintainAspectRatio:false, cutout:'60%',
+            plugins:{legend:{position:'bottom'}} }
+    });
+
+    const sum = await fetch('/api/summary').then(r=>r.json());
+    new Chart(document.getElementById('collChart'), {
+        type: 'bar',
+        data: {
+            labels: ['Fee Collection'],
+            datasets: [
+                { label:'Collected', data:[sum.total_paid], backgroundColor:'#43a047', borderRadius:6 },
+                { label:'Outstanding', data:[sum.fee_pending], backgroundColor:'#ef5350', borderRadius:6 }
+            ]
+        },
+        options: { responsive:true, maintainAspectRatio:false,
+            scales:{y:{beginAtZero:true}} }
+    });
+}
+
+function renderTable(data) {
+    const tbody = document.getElementById('feeBody');
+    tbody.innerHTML = '';
+    document.getElementById('count-label').textContent = `${data.length} records`;
+    data.forEach((f, i) => {
+        const badge = f.status === 'Paid' ? 'badge-success'
+                    : f.status === 'Partial' ? 'badge-warning' : 'badge-danger';
+        tbody.innerHTML += `<tr>
+            <td>${i+1}</td>
+            <td><strong>${f.full_name}</strong></td>
+            <td>${f.reg_no}</td>
+            <td>Sem ${f.semester_no}</td>
+            <td>₨${(f.amount_due||0).toLocaleString()}</td>
+            <td>₨${(f.amount_paid||0).toLocaleString()}</td>
+            <td>${f.due_date||'—'}</td>
+            <td>${f.paid_date||'—'}</td>
+            <td>${f.payment_method||'—'}</td>
+            <td><span class="badge ${badge}">${f.status}</span></td>
+        </tr>`;
+    });
+}
+
+function filter() {
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    const st = document.getElementById('statusFilter').value;
+    const filtered = allFees.filter(f =>
+        (f.full_name.toLowerCase().includes(q) || (f.reg_no||'').toLowerCase().includes(q)) &&
+        (!st || f.status === st)
+    );
+    renderTable(filtered);
+}
+
+document.getElementById('searchInput').addEventListener('input', filter);
+document.getElementById('statusFilter').addEventListener('change', filter);
+loadFees();
+loadCharts();
+</script>
+{% endblock %}

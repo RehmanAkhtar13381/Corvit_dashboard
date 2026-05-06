@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% block title %}Staff — CORVIT Institute{% endblock %}
+{% block page_title %}👨‍🏫 Staff Management{% endblock %}
+
+{% block content %}
+<div class="filter-bar">
+    <input type="text" id="searchInput" placeholder="🔍 Search by name, department, specialization...">
+    <select id="deptFilter"><option value="">All Departments</option></select>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2><i class="fas fa-id-badge" style="color:#e53935;margin-right:8px;"></i>Staff Directory</h2>
+        <span id="count-label"></span>
+    </div>
+    <div class="card-body table-wrap">
+        <table id="staffTable">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Name</th>
+                    <th>Designation</th>
+                    <th>Department</th>
+                    <th>Qualification</th>
+                    <th>Specialization</th>
+                    <th>Email</th>
+                    <th>Joined</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="staffBody"></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allStaff = [];
+
+async function loadStaff() {
+    allStaff = await fetch('/api/staff_list').then(r=>r.json());
+    // Populate dept filter
+    const depts = [...new Set(allStaff.map(s=>s.dept_name))].sort();
+    const sel = document.getElementById('deptFilter');
+    depts.forEach(d => sel.innerHTML += `<option value="${d}">${d}</option>`);
+    renderTable(allStaff);
+}
+
+function renderTable(data) {
+    const tbody = document.getElementById('staffBody');
+    tbody.innerHTML = '';
+    document.getElementById('count-label').textContent = `${data.length} staff members`;
+    data.forEach((s, i) => {
+        const badge = s.is_active
+            ? `<span class="badge badge-success">Active</span>`
+            : `<span class="badge badge-danger">Inactive</span>`;
+        tbody.innerHTML += `<tr>
+            <td>${i+1}</td>
+            <td><strong>${s.full_name}</strong></td>
+            <td>${s.designation}</td>
+            <td><span class="badge badge-info">${s.dept_name}</span></td>
+            <td>${s.qualification}</td>
+            <td>${s.specialization}</td>
+            <td>${s.email}</td>
+            <td>${s.join_date}</td>
+            <td>${badge}</td>
+        </tr>`;
+    });
+}
+
+function filter() {
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    const dp = document.getElementById('deptFilter').value;
+    const filtered = allStaff.filter(s =>
+        (s.full_name.toLowerCase().includes(q) ||
+         s.specialization.toLowerCase().includes(q) ||
+         s.dept_name.toLowerCase().includes(q)) &&
+        (!dp || s.dept_name === dp)
+    );
+    renderTable(filtered);
+}
+
+document.getElementById('searchInput').addEventListener('input', filter);
+document.getElementById('deptFilter').addEventListener('change', filter);
+loadStaff();
+</script>
+{% endblock %}

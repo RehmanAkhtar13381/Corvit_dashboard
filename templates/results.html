@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% block title %}Results — CORVIT Institute{% endblock %}
+{% block page_title %}📈 Academic Results{% endblock %}
+
+{% block content %}
+
+<div class="grid-2" style="margin-bottom:22px;">
+    <div class="card">
+        <div class="card-header"><h2>Grade Distribution</h2></div>
+        <div class="card-body"><div class="chart-box"><canvas id="gradeChart"></canvas></div></div>
+    </div>
+    <div class="card">
+        <div class="card-header"><h2>Pass / Fail Ratio</h2></div>
+        <div class="card-body"><div class="chart-box"><canvas id="passChart"></canvas></div></div>
+    </div>
+</div>
+
+<div class="filter-bar">
+    <input type="text" id="searchInput" placeholder="🔍 Search student or subject...">
+    <select id="gradeFilter">
+        <option value="">All Grades</option>
+        <option>A+</option><option>A</option><option>A-</option>
+        <option>B+</option><option>B</option><option>B-</option>
+        <option>C+</option><option>C</option><option>C-</option>
+        <option>D+</option><option>D</option><option>F</option>
+    </select>
+    <select id="statusFilter">
+        <option value="">All Status</option>
+        <option value="Pass">Pass</option>
+        <option value="Fail">Fail</option>
+    </select>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2><i class="fas fa-poll" style="color:#3949ab;margin-right:8px;"></i>Results Table</h2>
+        <span id="count-label"></span>
+    </div>
+    <div class="card-body table-wrap">
+        <table>
+            <thead>
+                <tr><th>#</th><th>Student</th><th>Reg No</th><th>Subject</th><th>Code</th><th>Mid</th><th>Final</th><th>Assignment</th><th>Total</th><th>Grade</th><th>Status</th></tr>
+            </thead>
+            <tbody id="resultBody"></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allResults = [];
+
+async function loadResults() {
+    allResults = await fetch('/api/results_list').then(r=>r.json());
+    renderTable(allResults);
+    loadCharts();
+}
+
+function renderTable(data) {
+    const tbody = document.getElementById('resultBody');
+    tbody.innerHTML = '';
+    document.getElementById('count-label').textContent = `${data.length} records`;
+    data.forEach((r, i) => {
+        const grade = r.grade;
+        const total = (r.mid_marks||0) + (r.final_marks||0) + (r.assignment||0);
+        const color = ['A+','A','A-'].includes(grade) ? 'badge-success'
+                    : ['B+','B','B-'].includes(grade) ? 'badge-info'
+                    : ['C+','C','C-'].includes(grade) ? 'badge-warning' : 'badge-danger';
+        const sBadge = r.status === 'Pass' ? 'badge-success' : 'badge-danger';
+        tbody.innerHTML += `<tr>
+            <td>${i+1}</td>
+            <td><strong>${r.full_name}</strong></td>
+            <td>${r.reg_no}</td>
+            <td>${r.subject_name}</td>
+            <td><code>${r.subject_code}</code></td>
+            <td>${r.mid_marks}</td>
+            <td>${r.final_marks}</td>
+            <td>${r.assignment}</td>
+            <td><strong>${total.toFixed(1)}</strong></td>
+            <td><span class="badge ${color}">${grade}</span></td>
+            <td><span class="badge ${sBadge}">${r.status}</span></td>
+        </tr>`;
+    });
+}
+
+async function loadCharts() {
+    const gradeData = await fetch('/api/grade_distribution').then(r=>r.json());
+    const COLORS = ['#1b5e20','#2e7d32','#43a047','#1565c0','#1976d2','#42a5f5','#f57f17','#ff8f00','#ffa000','#b71c1c','#d32f2f'];
+    new Chart(document.getElementById('gradeChart'), {
+        type: 'bar',
+        data: {
+            labels: gradeData.map(d=>d.grade),
+            datasets: [{ label: 'Students', data: gradeData.map(d=>d.count),
+                backgroundColor: COLORS, borderRadius:6 }]
+        },
+        options: { responsive:true, maintainAspectRatio:false,
+            plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true, ticks:{stepSize:1}}} }
+    });
+
+    const pass = allResults.filter(r=>r.status==='Pass').length;
+    const fail = allResults.filter(r=>r.status==='Fail').length;
+    new Chart(document.getElementById('passChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Pass', 'Fail'],
+            datasets: [{ data: [pass, fail],
+                backgroundColor: ['#43a047','#ef5350'], borderWidth:2 }]
+        },
+        options: { responsive:true, maintainAspectRatio:false, cutout:'65%',
+            plugins:{legend:{position:'bottom'}} }
+    });
+}
+
+function filter() {
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    const gr = document.getElementById('gradeFilter').value;
+    const st = document.getElementById('statusFilter').value;
+    const filtered = allResults.filter(r =>
+        (r.full_name.toLowerCase().includes(q) || r.subject_name.toLowerCase().includes(q)) &&
+        (!gr || r.grade === gr) && (!st || r.status === st)
+    );
+    renderTable(filtered);
+}
+
+document.getElementById('searchInput').addEventListener('input', filter);
+document.getElementById('gradeFilter').addEventListener('change', filter);
+document.getElementById('statusFilter').addEventListener('change', filter);
+loadResults();
+</script>
+{% endblock %}
